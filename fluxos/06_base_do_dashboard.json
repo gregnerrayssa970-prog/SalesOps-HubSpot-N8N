@@ -1,0 +1,149 @@
+{
+  "name": "Fluxo 6 - Base diária para o dashboard",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "name": "Todo dia às 7h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.hubapi.com/crm/v3/pipelines/deals/default",
+        "authentication": "predefinedCredentialType",
+        "options": {}
+      },
+      "name": "Ler etapas do pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'pipeline', operator: 'EQ', value: 'default' }] }], properties: ['dealname', 'dealstage', 'amount', 'origem_do_lead_negocio', 'status_da_apresentacao', 'qtd_de_remarcacoes', 'data_da_apresentacao_negocio', 'closedate', 'motivo_da_perda_do_negocio', 'score_lead', 'vendedor', 'createdate', 'hs_lastmodifieddate'], sorts: [{ propertyName: 'createdate', direction: 'ASCENDING' }], limit: 100 }) }}",
+        "options": {}
+      },
+      "name": "Buscar todos os negócios",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const stages = $('Ler etapas do pipeline').first().json.stages || [];\nconst nome = Object.fromEntries(stages.map(s => [s.id, s.label]));\nconst d10 = v => (v ? String(v).slice(0, 10) : '');\nconst deals = $input.first().json.results || [];\nconst motivoKey = Object.keys(deals[0]?.properties || {}).find(k => k.startsWith('motivo')) || 'motivo_da_perda_do_negocio';\nreturn deals.map(d => {\n  const p = d.properties;\n  const etapa = nome[p.dealstage] || p.dealstage;\n  return { json: {\n    id: d.id,\n    negocio: p.dealname || '',\n    etapa,\n    status_final: etapa === 'Fechado Ganho' ? 'Ganho' : etapa === 'Fechado Perdido' ? 'Perdido' : 'Aberto',\n    valor: Number(p.amount || 0),\n    origem: (p.origem_do_lead_negocio || '(sem origem)').replace(/^whats.*/i, 'WhatsApp'),\n    status_apresentacao: p.status_da_apresentacao || '',\n    remarcacoes: Number(p.qtd_de_remarcacoes || 0),\n    data_apresentacao: d10(p.data_da_apresentacao_negocio),\n    data_fechamento: d10(p.closedate),\n    motivo_perda: p[motivoKey] || '',\n    score_lead: p.score_lead === null || p.score_lead === undefined ? '' : Number(p.score_lead),\n    vendedor: p.vendedor || '(sem vendedor)',\n    criado_em: d10(p.createdate),\n    atualizado_em: new Date().toISOString().slice(0, 16).replace('T', ' ')\n  }};\n});"
+      },
+      "name": "Montar linhas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id"
+          ]
+        },
+        "options": {}
+      },
+      "name": "Gravar no Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Todo dia às 7h": {
+      "main": [
+        [
+          {
+            "node": "Ler etapas do pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler etapas do pipeline": {
+      "main": [
+        [
+          {
+            "node": "Buscar todos os negócios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar todos os negócios": {
+      "main": [
+        [
+          {
+            "node": "Montar linhas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar linhas": {
+      "main": [
+        [
+          {
+            "node": "Gravar no Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "name": "Fluxo 4 - Fim do arrependimento move ticket para Ativação",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Todo dia às 8h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AJUSTE AQUI se precisar\nconst hoje = new Date(); hoje.setUTCHours(0, 0, 0, 0);\nreturn [{ json: {\n  ticketPipeline: '0',\n  etapaBoasVindas: '1',\n  etapaAtivacao: '2',\n  propFimArrependimento: 'fim_do_periodo_de_arrependimento',\n  propRisco: 'risco_de_cancelamento',   // tickets com risco Alto ficam para revisão manual\n  hojeMs: hoje.getTime(),\n  body: {\n    filterGroups: [{ filters: [\n      { propertyName: 'hs_pipeline', operator: 'EQ', value: '0' },\n      { propertyName: 'hs_pipeline_stage', operator: 'EQ', value: '1' },\n      { propertyName: 'fim_do_periodo_de_arrependimento', operator: 'LT', value: String(hoje.getTime()) }\n    ]}],\n    properties: ['subject', 'fim_do_periodo_de_arrependimento', 'risco_de_cancelamento', 'content'],\n    limit: 100\n  }\n}}];"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tickets/search",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Buscar tickets com arrependimento vencido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst tickets = $input.first().json.results || [];\nconst norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();\nconst hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });\nconst inputs = [];\nfor (const t of tickets) {\n  const p = t.properties;\n  if (norm(p[cfg.propRisco]).includes('alto')) continue; // revisão manual\n  const nota = `\\n\\n[n8n ${hoje}] Período de arrependimento encerrado em ${p[cfg.propFimArrependimento] || '-'} sem desistência. Movido para Ativação do acesso (SLA: 2 dias úteis).`;\n  inputs.push({ id: t.id, properties: {\n    hs_pipeline_stage: cfg.etapaAtivacao,\n    content: (p.content || '') + nota\n  }});\n}\nif (!inputs.length) return [];\nreturn [{ json: { total: inputs.length, body: { inputs } } }];"
+      },
+      "name": "Decidir quem avança",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tickets/batch/update",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Mover para Ativação (lote)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Todo dia às 8h": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Buscar tickets com arrependimento vencido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar tickets com arrependimento vencido": {
+      "main": [
+        [
+          {
+            "node": "Decidir quem avança",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir quem avança": {
+      "main": [
+        [
+          {
+            "node": "Mover para Ativação (lote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

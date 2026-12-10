@@ -1,0 +1,72 @@
+{
+  "name": "Fluxo 0 - Monitor de erros",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Quando um fluxo falhar",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\nconst wf = e.workflow?.name || 'Fluxo desconhecido';\nconst ex = e.execution || {};\nconst msg = ex.error?.message || e.trigger?.error?.message || 'Erro sem mensagem';\nconst no = ex.lastNodeExecuted || '-';\nconst quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });\nconst corpo = [\n  `Fluxo: ${wf}`,\n  `Nó que falhou: ${no}`,\n  `Erro: ${msg}`,\n  `Quando: ${quando}`,\n  ex.url ? `Execução: ${ex.url}` : '',\n  '',\n  'Checklist: 1) abrir a execução no n8n; 2) ver se é credencial/permissão (401/403), limite da API (429) ou dado inválido (400); 3) corrigir e reexecutar.'\n].filter(Boolean).join('\\n');\nreturn [{ json: { body: { properties: {\n  hs_task_subject: `ERRO n8n: ${wf}`,\n  hs_task_body: corpo,\n  hs_timestamp: new Date().toISOString(),\n  hs_task_status: 'NOT_STARTED',\n  hs_task_priority: 'HIGH',\n  hs_task_type: 'TODO'\n}}}}];"
+      },
+      "name": "Montar alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tasks",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Criar tarefa de erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Quando um fluxo falhar": {
+      "main": [
+        [
+          {
+            "node": "Montar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar alerta": {
+      "main": [
+        [
+          {
+            "node": "Criar tarefa de erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

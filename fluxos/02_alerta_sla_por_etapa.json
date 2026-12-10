@@ -1,0 +1,211 @@
+{
+  "name": "Fluxo 2 - Alerta de SLA por etapa",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "name": "A cada 1 hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AJUSTE AQUI se precisar\nreturn [{ json: {\n  pipeline: 'default',\n  // SLA em horas, pelo nome da etapa (sem acento, minúsculo, início do nome)\n  sla: {\n    'novo lead': 24,\n    'contato feito': 48,\n    'qualificado': 72,\n    'compareceu': 24,\n    'negociacao': 168\n  },\n  // Apresentação Agendada: alerta se passou 24h da data da apresentação e o negócio não saiu da etapa\n  etapaAgendada: 'apresentacao agendada',\n  propDataApresentacao: 'data_da_apresentacao_negocio',\n  horasAposApresentacao: 24,\n  propControle: 'alerta_sla_etapa'\n}}];"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/pipelines/deals/{{ $json.pipeline }}",
+        "authentication": "predefinedCredentialType",
+        "options": {}
+      },
+      "name": "Ler etapas do pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst stages = $input.first().json.stages || [];\nconst norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();\nconst mapa = {};\nconst abertas = [];\nfor (const st of stages) {\n  if (st.metadata?.isClosed === 'true') continue;\n  abertas.push(st.id);\n  mapa[st.id] = norm(st.label);\n}\nconst props = ['dealname', 'dealstage', 'hubspot_owner_id', 'amount', 'hs_v2_date_entered_current_stage',\n  cfg.propDataApresentacao, cfg.propControle,\n  ...abertas.map(id => 'hs_v2_date_entered_' + id), ...abertas.map(id => 'hs_date_entered_' + id)];\nconst body = {\n  filterGroups: [{ filters: [\n    { propertyName: 'pipeline', operator: 'EQ', value: cfg.pipeline },\n    { propertyName: 'dealstage', operator: 'IN', values: abertas }\n  ]}],\n  properties: props,\n  limit: 100\n};\nreturn [{ json: { body, mapa } }];"
+      },
+      "name": "Preparar busca",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "Buscar negócios abertos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst mapa = $('Preparar busca').first().json.mapa;\nconst deals = $input.first().json.results || [];\nconst agora = Date.now();\nconst H = 3600000;\nconst saida = [];\nfor (const d of deals) {\n  const p = d.properties;\n  const etapa = mapa[p.dealstage] || '';\n  const entrada = p.hs_v2_date_entered_current_stage || p['hs_v2_date_entered_' + p.dealstage] || p['hs_date_entered_' + p.dealstage];\n  let limite = null, regra = '';\n  if (etapa.startsWith(cfg.etapaAgendada)) {\n    if (!p[cfg.propDataApresentacao]) continue;\n    limite = new Date(p[cfg.propDataApresentacao]).getTime() + cfg.horasAposApresentacao * H;\n    regra = 'apresentação já passou e o status não foi atualizado';\n  } else {\n    const chaveSla = Object.keys(cfg.sla).find(k => etapa.startsWith(k));\n    if (!chaveSla || !entrada) continue;\n    const sla = cfg.sla[chaveSla] * H;\n    limite = new Date(entrada).getTime() + sla;\n    regra = `SLA de ${cfg.sla[chaveSla]}h na etapa`;\n    // nível 2: acima de 2x o SLA\n    if (agora > new Date(entrada).getTime() + 2 * sla) { limite = -1; }\n  }\n  if (limite !== -1 && agora <= limite) continue;\n  const nivel = limite === -1 ? 2 : 1;\n  const chave = `${p.dealstage}|${entrada || ''}|${nivel}`;\n  if (p[cfg.propControle] === chave) continue; // já alertado neste nível\n  const horas = entrada ? Math.round((agora - new Date(entrada).getTime()) / H) : null;\n  const titulo = nivel === 2\n    ? `ESCALAR: ${p.dealname} parado há ${horas}h (2x SLA)`\n    : `SLA estourado: ${p.dealname}`;\n  const corpo = nivel === 2\n    ? `Negócio acima de 2x o SLA da etapa. Gestor decide: reatribuir ou mover para Fechado Perdido com motivo.`\n    : `Regra: ${regra}. ${horas !== null ? 'Tempo na etapa: ' + horas + 'h. ' : ''}Avance a etapa ou registre o próximo passo.`;\n  const props = {\n    hs_task_subject: titulo,\n    hs_task_body: corpo,\n    hs_timestamp: new Date().toISOString(),\n    hs_task_status: 'NOT_STARTED',\n    hs_task_priority: nivel === 2 ? 'HIGH' : 'MEDIUM',\n    hs_task_type: 'TODO'\n  };\n  if (p.hubspot_owner_id) props.hubspot_owner_id = p.hubspot_owner_id;\n  saida.push({ json: { dealId: d.id, chave, body: {\n    properties: props,\n    associations: [{ to: { id: d.id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 216 }] }]\n  }}});\n}\nreturn saida;"
+      },
+      "name": "Avaliar SLA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tasks",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "Criar tarefa de alerta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $('Avaliar SLA').item.json.dealId }}",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { alerta_sla_etapa: $('Avaliar SLA').item.json.chave } }) }}"
+      },
+      "name": "Marcar alerta no negócio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 1 hora": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Ler etapas do pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler etapas do pipeline": {
+      "main": [
+        [
+          {
+            "node": "Preparar busca",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar busca": {
+      "main": [
+        [
+          {
+            "node": "Buscar negócios abertos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar negócios abertos": {
+      "main": [
+        [
+          {
+            "node": "Avaliar SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar SLA": {
+      "main": [
+        [
+          {
+            "node": "Criar tarefa de alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar tarefa de alerta": {
+      "main": [
+        [
+          {
+            "node": "Marcar alerta no negócio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

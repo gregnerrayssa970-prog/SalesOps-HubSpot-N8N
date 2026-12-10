@@ -1,0 +1,182 @@
+{
+  "name": "Fluxo 3 - Lead scoring",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "name": "A cada 6 horas",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AJUSTE AQUI os pesos do score (0 a 100)\nreturn [{ json: {\n  pipeline: 'default',\n  propOrigem: 'origem_do_lead_negocio',\n  propStatus: 'status_da_apresentacao',\n  propRemarcacoes: 'qtd_de_remarcacoes',\n  propData: 'data_da_apresentacao_negocio',\n  propScore: 'score_lead',\n  // Origem: pesos baseados na conversão real da planilha de KPIs\n  origem: { 'evento': 30, 'indicacao': 25, 'captacao': 20, 'whats': 10, 'instagram': 10 },\n  // Etapa (nome sem acento, início do nome)\n  etapa: { 'novo lead': 0, 'contato feito': 10, 'qualificado': 20, 'apresentacao agendada': 30, 'compareceu': 40, 'negociacao': 45 },\n  apresentacaoEm7Dias: 10,\n  porRemarcacao: -10,\n  noShow: -15,\n  atividadeRecente: 10,   // atividade nos últimos 3 dias\n  semAtividade14d: -10\n}}];"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/pipelines/deals/{{ $json.pipeline }}",
+        "authentication": "predefinedCredentialType",
+        "options": {}
+      },
+      "name": "Ler etapas do pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst stages = $input.first().json.stages || [];\nconst norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();\nconst mapa = {}; const abertas = [];\nfor (const st of stages) {\n  if (st.metadata?.isClosed === 'true') continue;\n  abertas.push(st.id); mapa[st.id] = norm(st.label);\n}\nconst body = {\n  filterGroups: [{ filters: [\n    { propertyName: 'pipeline', operator: 'EQ', value: cfg.pipeline },\n    { propertyName: 'dealstage', operator: 'IN', values: abertas }\n  ]}],\n  properties: ['dealname', 'dealstage', 'notes_last_updated', 'hs_lastmodifieddate',\n    cfg.propOrigem, cfg.propStatus, cfg.propRemarcacoes, cfg.propData, cfg.propScore],\n  limit: 100\n};\nreturn [{ json: { body, mapa } }];"
+      },
+      "name": "Preparar busca",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "Buscar negócios abertos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst mapa = $('Preparar busca').first().json.mapa;\nconst deals = $input.first().json.results || [];\nconst norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();\nconst D = 86400000, agora = Date.now();\nconst inputs = [];\nfor (const d of deals) {\n  const p = d.properties;\n  let s = 0;\n  const origem = norm(p[cfg.propOrigem]);\n  const kOrig = Object.keys(cfg.origem).find(k => origem.includes(k));\n  if (kOrig) s += cfg.origem[kOrig];\n  const etapa = mapa[p.dealstage] || '';\n  const kEt = Object.keys(cfg.etapa).find(k => etapa.startsWith(k));\n  if (kEt) s += cfg.etapa[kEt];\n  if (p[cfg.propData]) {\n    const dias = (new Date(p[cfg.propData]).getTime() - agora) / D;\n    if (dias >= 0 && dias <= 7) s += cfg.apresentacaoEm7Dias;\n  }\n  s += (Number(p[cfg.propRemarcacoes]) || 0) * cfg.porRemarcacao;\n  if (norm(p[cfg.propStatus]).replace(/[^a-z]/g, '') === 'noshow') s += cfg.noShow;\n  const ultima = p.notes_last_updated ? new Date(p.notes_last_updated).getTime() : null;\n  if (ultima && agora - ultima <= 3 * D) s += cfg.atividadeRecente;\n  if (!ultima || agora - ultima > 14 * D) s += cfg.semAtividade14d;\n  s = Math.max(0, Math.min(100, Math.round(s)));\n  if (String(p[cfg.propScore] ?? '') !== String(s)) {\n    inputs.push({ id: d.id, properties: { [cfg.propScore]: String(s) } });\n  }\n}\nif (!inputs.length) return [];\nreturn [{ json: { total: inputs.length, body: { inputs } } }];"
+      },
+      "name": "Calcular score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/batch/update",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "Gravar scores (lote)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 6 horas": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Ler etapas do pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler etapas do pipeline": {
+      "main": [
+        [
+          {
+            "node": "Preparar busca",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar busca": {
+      "main": [
+        [
+          {
+            "node": "Buscar negócios abertos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar negócios abertos": {
+      "main": [
+        [
+          {
+            "node": "Calcular score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular score": {
+      "main": [
+        [
+          {
+            "node": "Gravar scores (lote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

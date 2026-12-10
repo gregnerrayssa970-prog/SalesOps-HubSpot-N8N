@@ -1,0 +1,46 @@
+E-mail,Nome,Sobrenome,Telefone,ID do Negócio Externo,Nome do negócio,Pipeline,Etapa do negócio,Valor,Data de fechamento,Motivo da Perda do Négocio,Origem do Lead (Negócio),Data da Apresentação (Negócio),Status da Apresentação,Qtd. de Remarcações
+daniel.dias@exemplo.com.br,Daniel,Dias,+5511900001000,NEG-0001,Pacote - Daniel Dias,Pipeline de vendas,Apresentação Agendada,60000,,,WhatsApp,2026-12-17,Agendada,0
+wesley.gomes@exemplo.com.br,Wesley,Gomes,+5511900001001,NEG-0002,Pacote - Wesley Gomes,Pipeline de vendas,Negociação,90000,,,WhatsApp,2026-10-29,Realizada,0
+amanda.oliveira@exemplo.com.br,Amanda,Oliveira,+5511900001002,NEG-0003,Pacote - Amanda Oliveira,Pipeline de vendas,Contato Feito,,,,WhatsApp,,,0
+daniel.jesus@exemplo.com.br,Daniel,Jesus,+5511900001003,NEG-0004,Pacote - Daniel Jesus,Pipeline de vendas,Qualificado,75000,,,Captação presencial,,,0
+felipe.silva@exemplo.com.br,Felipe,Silva,+5511900001004,NEG-0005,Pacote - Felipe Silva,Pipeline de vendas,Contato Feito,,,,Captação presencial,,,0
+bernardo.zanetti@exemplo.com.br,Bernardo,Zanetti,+5511900001005,NEG-0006,Pacote - Bernardo Zanetti,Pipeline de vendas,Fechado Perdido,70000,2026-11-12,No-Show,WhatsApp,2026-11-20,Cancelada,0
+bernardo.esteves@exemplo.com.br,Bernardo,Esteves,+5511900001006,NEG-0007,Pacote - Bernardo Esteves,Pipeline de vendas,Contato Feito,,,,Indicação,,,0
+carla.vieira@exemplo.com.br,Carla,Vieira,+5511900001007,NEG-0008,Pacote - Carla Vieira,Pipeline de vendas,Qualificado,85000,,,Captação presencial,,,0
+flavia.lima@exemplo.com.br,Flávia,Lima,+5511900001008,NEG-0009,Pacote - Flávia Lima,Pipeline de vendas,Apresentação Agendada,65000,,,WhatsApp,2026-12-09,Agendada,0
+samuel.pereira@exemplo.com.br,Samuel,Pereira,+5511900001009,NEG-0010,Pacote - Samuel Pereira,Pipeline de vendas,Fechado Perdido,90000,2026-11-27,No-Show,WhatsApp,2026-11-24,No-show,1
+fernanda.vieira@exemplo.com.br,Fernanda,Vieira,+5511900001010,NEG-0011,Pacote - Fernanda Vieira,Pipeline de vendas,Fechado Ganho,85000,2026-12-01,,Captação presencial,2026-11-03,Realizada,0
+wesley.dias@exemplo.com.br,Wesley,Dias,+5511900001011,NEG-0012,Pacote - Wesley Dias,Pipeline de vendas,Fechado Ganho,80000,2026-12-02,,WhatsApp,2026-11-19,Realizada,0
+paulo.moraes@exemplo.com.br,Paulo,Moraes,+5511900001012,NEG-0013,Pacote - Paulo Moraes,Pipeline de vendas,Compareceu,65000,,,WhatsApp,2026-11-01,Realizada,0
+karina.oliveira@exemplo.com.br,Karina,Oliveira,+5511900001013,NEG-0014,Pacote - Karina Oliveira,Pipeline de vendas,Contato Feito,,,,WhatsApp,,,0
+isabela.nogueira@exemplo.com.br,Isabela,Nogueira,+5511900001014,NEG-0015,Pacote - Isabela Nogueira,Pipeline de vendas,Novo Lead,,,,Evento,,,0
+samuel.xavier@exemplo.com.br,Samuel,Xavier,+5511900001015,NEG-0016,Pacote - Samuel Xavier,Pipeline de vendas,Fechado Perdido,70000,2026-12-04,Sem tempo,WhatsApp,2026-11-03,Realizada,0
+joao.henriques@exemplo.com.br,João,Henriques,+5511900001016,NEG-0017,Pacote - João Henriques,Pipeline de vendas,Qualificado,95000,,,WhatsApp,,,0
+thiago.ferraz@exemplo.com.br,Thiago,Ferraz,+5511900001017,NEG-0018,Pacote - Thiago Ferraz,Pipeline de vendas,Contato Feito,,,,Captação presencial,,,0
+joao.nogueira@exemplo.com.br,João,Nogueira,+5511900001018,NEG-0019,Pacote - João Nogueira,Pipeline de vendas,Fechado Ganho,85000,2026-12-02,,WhatsApp,2026-10-24,Realizada,0
+flavia.queiroz@exemplo.com.br,Flávia,Queiroz,+5511900001019,NEG-0020,Pacote - Flávia Queiroz,Pipeline de vendas,Apresentação Agendada,90000,,,Indicação,2026-12-15,Agendada,0
+gustavo.moraes@exemplo.com.br,Gustavo,Moraes,+5511900001020,NEG-0021,Pacote - Gustavo Moraes,Pipeline de vendas,Compareceu,90000,,,WhatsApp,2026-11-02,Realizada,0
+diego.gomes@exemplo.com.br,Diego,Gomes,+5511900001021,NEG-0022,Pacote - Diego Gomes,Pipeline de vendas,Fechado Ganho,95000,2026-12-01,,Captação presencial,2026-11-19,Realizada,0
+henrique.krause@exemplo.com.br,Henrique,Krause,+5511900001022,NEG-0023,Pacote - Henrique Krause,Pipeline de vendas,Qualificado,60000,,,WhatsApp,,,0
+sabrina.esteves@exemplo.com.br,Sabrina,Esteves,+5511900001023,NEG-0024,Pacote - Sabrina Esteves,Pipeline de vendas,Novo Lead,,,,WhatsApp,,,0
+daniel.teixeira@exemplo.com.br,Daniel,Teixeira,+5511900001024,NEG-0025,Pacote - Daniel Teixeira,Pipeline de vendas,Compareceu,90000,,,Captação presencial,2026-11-19,Realizada,0
+joao.uchoa@exemplo.com.br,João,Uchoa,+5511900001025,NEG-0026,Pacote - João Uchoa,Pipeline de vendas,Qualificado,85000,,,Captação presencial,,,0
+larissa.dias@exemplo.com.br,Larissa,Dias,+5511900001026,NEG-0027,Pacote - Larissa Dias,Pipeline de vendas,Compareceu,95000,,,Captação presencial,2026-11-01,Realizada,0
+larissa.pereira@exemplo.com.br,Larissa,Pereira,+5511900001027,NEG-0028,Pacote - Larissa Pereira,Pipeline de vendas,Novo Lead,,,,Captação presencial,,,0
+joao.dias@exemplo.com.br,João,Dias,+5511900001028,NEG-0029,Pacote - João Dias,Pipeline de vendas,Fechado Ganho,95000,2026-11-16,,Evento,2026-11-16,Realizada,0
+flavia.ferraz@exemplo.com.br,Flávia,Ferraz,+5511900001029,NEG-0030,Pacote - Flávia Ferraz,Pipeline de vendas,Compareceu,85000,,,WhatsApp,2026-11-19,Realizada,0
+joao.xavier@exemplo.com.br,João,Xavier,+5511900001030,NEG-0031,Pacote - João Xavier,Pipeline de vendas,Negociação,80000,,,WhatsApp,2026-12-01,Realizada,0
+caio.cardoso@exemplo.com.br,Caio,Cardoso,+5511900001031,NEG-0032,Pacote - Caio Cardoso,Pipeline de vendas,Novo Lead,,,,WhatsApp,,,0
+rafaela.queiroz@exemplo.com.br,Rafaela,Queiroz,+5511900001032,NEG-0033,Pacote - Rafaela Queiroz,Pipeline de vendas,Novo Lead,,,,WhatsApp,,,0
+karina.lima@exemplo.com.br,Karina,Lima,+5511900001033,NEG-0034,Pacote - Karina Lima,Pipeline de vendas,Contato Feito,,,,Evento,,,0
+alice.henriques@exemplo.com.br,Alice,Henriques,+5511900001034,NEG-0035,Pacote - Alice Henriques,Pipeline de vendas,Negociação,75000,,,WhatsApp,2026-11-20,Realizada,0
+gustavo.zanetti@exemplo.com.br,Gustavo,Zanetti,+5511900001035,NEG-0036,Pacote - Gustavo Zanetti,Pipeline de vendas,Fechado Ganho,95000,2026-11-25,,Evento,2026-11-20,Realizada,0
+bruno.almeida@exemplo.com.br,Bruno,Almeida,+5511900001036,NEG-0037,Pacote - Bruno Almeida,Pipeline de vendas,Apresentação Agendada,75000,,,Evento,2026-12-12,Agendada,0
+flavia.teixeira@exemplo.com.br,Flávia,Teixeira,+5511900001037,NEG-0038,Pacote - Flávia Teixeira,Pipeline de vendas,Novo Lead,,,,Indicação,,,0
+juliana.zanetti@exemplo.com.br,Juliana,Zanetti,+5511900001038,NEG-0039,Pacote - Juliana Zanetti,Pipeline de vendas,Negociação,65000,,,Indicação,2026-11-09,Realizada,0
+olivia.dias@exemplo.com.br,Olívia,Dias,+5511900001039,NEG-0040,Pacote - Olívia Dias,Pipeline de vendas,Novo Lead,,,,Captação presencial,,,0
+mariana.krause@exemplo.com.br,Mariana,Krause,+5511900001040,NEG-0041,Pacote - Mariana Krause,Pipeline de vendas,Novo Lead,,,,Captação presencial,,,0
+wesley.teixeira@exemplo.com.br,Wesley,Teixeira,+5511900001041,NEG-0042,Pacote - Wesley Teixeira,Pipeline de vendas,Fechado Perdido,60000,2026-11-07,Preço,Evento,2026-11-05,Realizada,0
+mariana.pereira@exemplo.com.br,Mariana,Pereira,+5511900001042,NEG-0043,Pacote - Mariana Pereira,Pipeline de vendas,Apresentação Agendada,85000,,,Evento,2026-12-20,Agendada,0
+felipe.zanetti@exemplo.com.br,Felipe,Zanetti,+5511900001043,NEG-0044,Pacote - Felipe Zanetti,Pipeline de vendas,Contato Feito,,,,WhatsApp,,,0
+karina.ferraz@exemplo.com.br,Karina,Ferraz,+5511900001044,NEG-0045,Pacote - Karina Ferraz,Pipeline de vendas,Qualificado,70000,,,Indicação,,,0

@@ -1,0 +1,211 @@
+{
+  "name": "Fluxo 1 - Ganho gera ticket de Onboarding (v2)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "name": "A cada 1 hora",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AJUSTE AQUI se algum ID for diferente na sua HubSpot\nreturn [{ json: {\n  estagioGanho: 'closedwon',          // ID interno da etapa Fechado Ganho\n  ticketPipeline: '0',                // ID do pipeline Jornada do Associado\n  ticketEtapaBoasVindas: '1',         // ID da etapa Boas-vindas\n  propTipoTicket: 'tipo_de_ticket',   // nome interno da propriedade Tipo de Ticket\n  valorOnboarding: 'Onboarding',      // valor interno da opção Onboarding\n  propFimArrependimento: 'fim_do_periodo_de_arrependimento'\n}}];"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  filterGroups: [{ filters: [\n    { propertyName: 'dealstage', operator: 'EQ', value: $json.estagioGanho },\n    { propertyName: 'ticket_onboarding_id', operator: 'NOT_HAS_PROPERTY' }\n  ]}],\n  properties: ['dealname','closedate','dealstage'],\n  limit: 50\n}) }}"
+      },
+      "name": "Buscar Ganhos sem ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json.results || [];\nreturn res.map(d => ({ json: { dealId: d.id, nome: d.properties.dealname, closedate: d.properties.closedate } }));"
+      },
+      "name": "Separar negócios",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $json.dealId }}?associations=contacts",
+        "authentication": "predefinedCredentialType",
+        "options": {}
+      },
+      "name": "Buscar contatos do negócio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst hoje = new Date(); hoje.setUTCHours(0, 0, 0, 0);\nreturn $input.all().map((item, i) => {\n  const deal = item.json;\n  const base = $('Separar negócios').all()[i].json;\n  const contatos = (deal.associations?.contacts?.results || []).map(c => c.id);\n  const fech = new Date(base.closedate || Date.now());\n  fech.setUTCHours(0, 0, 0, 0);\n  fech.setUTCDate(fech.getUTCDate() + 7);\n  const fim = fech.toISOString().slice(0, 10);\n\n  // Regra de prioridade\n  const valor = Number(deal.properties?.amount || 0);\n  const diasRestantes = Math.round((fech - hoje) / 86400000);\n  let prioridade = 'MEDIUM';\n  if (diasRestantes < 0) prioridade = 'LOW';                         // arrependimento já passou\n  else if (valor >= 100000 || diasRestantes <= 3) prioridade = 'HIGH'; // venda grande ou prazo curto\n\n  const associations = [{ to: { id: base.dealId }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 28 }] }];\n  contatos.forEach(id => associations.push({ to: { id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 16 }] }));\n  const properties = {\n    subject: 'Onboarding - ' + base.nome,\n    content: `Ticket criado automaticamente pelo n8n quando o negócio foi para Fechado Ganho. Prioridade ${prioridade}: valor R$ ${valor.toLocaleString('pt-BR')}, ${diasRestantes} dia(s) até o fim do arrependimento.`,\n    hs_pipeline: cfg.ticketPipeline,\n    hs_pipeline_stage: cfg.ticketEtapaBoasVindas,\n    hs_ticket_priority: prioridade\n  };\n  properties[cfg.propTipoTicket] = cfg.valorOnboarding;\n  properties[cfg.propFimArrependimento] = fim;\n  return { json: { dealId: base.dealId, body: { properties, associations } } };\n});"
+      },
+      "name": "Montar ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/tickets",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "name": "Criar ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $('Montar ticket').item.json.dealId }}",
+        "authentication": "predefinedCredentialType",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { ticket_onboarding_id: $json.id } }) }}"
+      },
+      "name": "Gravar ticket no negócio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Buscar Ganhos sem ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Ganhos sem ticket": {
+      "main": [
+        [
+          {
+            "node": "Separar negócios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar negócios": {
+      "main": [
+        [
+          {
+            "node": "Buscar contatos do negócio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar contatos do negócio": {
+      "main": [
+        [
+          {
+            "node": "Montar ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar ticket": {
+      "main": [
+        [
+          {
+            "node": "Criar ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar ticket": {
+      "main": [
+        [
+          {
+            "node": "Gravar ticket no negócio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A cada 1 hora": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "name": "Fluxo 5 - Distribuição de leads por carga",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 2
+            }
+          ]
+        }
+      },
+      "name": "A cada 2 horas",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AJUSTE AQUI: nomes iguais ao valor interno das opções da propriedade Vendedor\nreturn [{ json: {\n  vendedores: ['Ana Souza', 'Bruno Lima', 'Carla Mendes'],\n  propVendedor: 'vendedor',\n  fechadas: ['closedwon', 'closedlost']\n}}];"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'pipeline', operator: 'EQ', value: 'default' },{ propertyName: 'dealstage', operator: 'NOT_IN', values: $('Config').first().json.fechadas },{ propertyName: $('Config').first().json.propVendedor, operator: 'HAS_PROPERTY' }]}], properties: ['dealname', 'score_lead', $('Config').first().json.propVendedor], sorts: [{ propertyName: 'createdate', direction: 'ASCENDING' }], limit: 100 }) }}",
+        "options": {}
+      },
+      "name": "Contar carteira por vendedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/search",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'pipeline', operator: 'EQ', value: 'default' },{ propertyName: 'dealstage', operator: 'NOT_IN', values: $('Config').first().json.fechadas },{ propertyName: $('Config').first().json.propVendedor, operator: 'NOT_HAS_PROPERTY' }]}], properties: ['dealname', 'score_lead', $('Config').first().json.propVendedor], sorts: [{ propertyName: 'createdate', direction: 'ASCENDING' }], limit: 100 }) }}",
+        "options": {}
+      },
+      "name": "Buscar negócios sem vendedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst atribuidos = $('Contar carteira por vendedor').first().json.results || [];\nconst semDono = $input.first().json.results || [];\n// carga atual de negócios abertos por vendedor\nconst carga = Object.fromEntries(cfg.vendedores.map(v => [v, 0]));\nfor (const d of atribuidos) {\n  const v = d.properties[cfg.propVendedor];\n  if (v in carga) carga[v]++;\n}\n// leads mais quentes primeiro, para espalhar os bons leads entre o time\nsemDono.sort((a, b) => Number(b.properties.score_lead || 0) - Number(a.properties.score_lead || 0));\nconst inputs = [];\nfor (const d of semDono) {\n  // quem tem menos negócios abertos recebe; empate segue a ordem da lista (rodízio)\n  const v = cfg.vendedores.reduce((min, x) => carga[x] < carga[min] ? x : min, cfg.vendedores[0]);\n  carga[v]++;\n  inputs.push({ id: d.id, properties: { [cfg.propVendedor]: v } });\n}\nif (!inputs.length) return [];\nreturn [{ json: { total: inputs.length, cargaFinal: carga, body: { inputs } } }];"
+      },
+      "name": "Distribuir por carga",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.hubapi.com/crm/v3/objects/deals/batch/update",
+        "authentication": "predefinedCredentialType",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "name": "Gravar vendedor (lote)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 2 horas": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Contar carteira por vendedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contar carteira por vendedor": {
+      "main": [
+        [
+          {
+            "node": "Buscar negócios sem vendedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar negócios sem vendedor": {
+      "main": [
+        [
+          {
+            "node": "Distribuir por carga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Distribuir por carga": {
+      "main": [
+        [
+          {
+            "node": "Gravar vendedor (lote)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
