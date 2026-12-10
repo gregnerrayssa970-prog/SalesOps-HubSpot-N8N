@@ -22,7 +22,8 @@ Cada etapa tem uma probabilidade definida. Quatro visualizações de governança
 
 ## Arquitetura
 
-```
+![Arquitetura do projeto](Prints/arquitetura_salesops.png)
+
 HubSpot (negócios, contatos, tickets, tarefas)
       ▲  API v3 (search, batch/update, associations)
       │
