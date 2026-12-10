@@ -110,6 +110,36 @@ prints/      Capturas da HubSpot, do n8n e do dashboard
 | Sem campo obrigatório por etapa | Visualizações de governança + alertas |
 | Relatórios limitados | Google Sheets + Data Studio |
 
+## Prints
+
+### Funil de vendas
+![Funil](Prints/01_funil_negocios.png)
+
+### Negócio com score, vendedor e alerta de SLA
+![Negócio](Prints/02_negocio_detalhe.png)
+
+### Governança de dados
+![Governança](Prints/03_governanca.png)
+
+### Pós-venda: Jornada do Associado
+![Tickets](Prints/04_tickets_jornada.png)
+
+### Tarefas criadas pelo n8n
+![Tarefas](Prints/05_tarefas_automaticas.png)
+![Detalhe da tarefa de erro](Prints/05b_tarefa_erro_detalhe.png)
+
+### Fluxos no n8n
+![Fluxos](Prints/06_n8n_lista_fluxos.png)
+![Fluxo SLA](Prints/07_n8n_fluxo_sla.png)
+![Execuções](Prints/08_n8n_execucoes.png)
+
+### Dashboard
+![Dashboard](Prints/09_dashboard.png)
+
+### Validação do lead scoring
+![Score](Prints/10_planilha_score.png)
+
+
 ## Ferramentas
 
 HubSpot CRM · n8n · JavaScript · API REST · Google Sheets · Data Studio · Excel
